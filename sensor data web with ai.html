@@ -1,0 +1,326 @@
+<<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Predictive Maintenance System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+/* GLOBAL */
+body {
+    margin: 0;
+    font-family: 'Segoe UI';
+    background: #0f172a;
+    color: white;
+    display: flex;
+}
+
+/* SIDEBAR */
+.sidebar {
+    width: 240px;
+    background: #020617;
+    height: 100vh;
+    padding: 20px;
+}
+
+.sidebar h2 {
+    text-align: center;
+}
+
+.sidebar button {
+    width: 100%;
+    margin: 10px 0;
+    padding: 10px;
+    background: #1e293b;
+    border: none;
+    color: white;
+    cursor: pointer;
+}
+
+/* MAIN */
+.main {
+    flex: 1;
+    padding: 20px;
+}
+
+/* GRID */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(250px,1fr));
+    gap: 20px;
+}
+
+/* CARD */
+.card {
+    background: #1e293b;
+    padding: 20px;
+    border-radius: 15px;
+}
+
+/* KPI */
+.kpi {
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.low { color: green; }
+.medium { color: orange; }
+.high { color: red; }
+
+/* INPUT */
+input, select {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 6px;
+    border: none;
+}
+
+button.run {
+    background: #3b82f6;
+}
+
+/* ALERT */
+.alert-box {
+    background: #111827;
+    padding: 10px;
+    margin: 5px 0;
+    border-radius: 6px;
+}
+
+/* TABLE */
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+td, th {
+    padding: 8px;
+    border-bottom: 1px solid #444;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+    <h2>⚙️ AI System</h2>
+    <button onclick="showSection('dashboard')">Dashboard</button>
+    <button onclick="showSection('logs')">Logs</button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+<h1>Predictive Maintenance Dashboard</h1>
+
+<!-- KPI -->
+<div class="grid">
+
+<div class="card">
+<h3>System Health</h3>
+<div id="health" class="kpi">Good</div>
+</div>
+
+<div class="card">
+<h3>Risk Level</h3>
+<div id="risk" class="kpi low">Low</div>
+</div>
+
+<div class="card">
+<h3>Machines</h3>
+<div class="kpi">3 Active</div>
+</div>
+
+<div class="card">
+<h3>Alerts</h3>
+<div id="alertCount" class="kpi">0</div>
+</div>
+
+</div>
+
+<!-- INPUT -->
+<div class="grid">
+
+<div class="card">
+<h3>Machine Data</h3>
+
+<select id="machine">
+<option>Machine A</option>
+<option>Machine B</option>
+<option>Machine C</option>
+</select>
+
+<input type="number" id="temp" placeholder="Temperature">
+<input type="number" id="vib" placeholder="Vibration">
+<input type="number" id="pres" placeholder="Pressure">
+
+<button class="run" onclick="predict()">Predict</button>
+</div>
+
+<div class="card">
+<h3>Live Chart</h3>
+<canvas id="barChart"></canvas>
+</div>
+
+</div>
+
+<!-- CHARTS -->
+<div class="grid">
+
+<div class="card">
+<h3>Trend</h3>
+<canvas id="lineChart"></canvas>
+</div>
+
+<div class="card">
+<h3>Risk Distribution</h3>
+<canvas id="pieChart"></canvas>
+</div>
+
+</div>
+
+<!-- ALERTS -->
+<div class="card">
+<h3>Alerts</h3>
+<div id="alerts"></div>
+</div>
+
+<!-- LOGS -->
+<div class="card" id="logs">
+<h3>Activity Logs</h3>
+<table>
+<thead>
+<tr><th>Machine</th><th>Status</th><th>Risk</th><th>Time</th></tr>
+</thead>
+<tbody id="logTable"></tbody>
+</table>
+<button onclick="download()">Download CSV</button>
+</div>
+
+</div>
+
+<script>
+
+// CHARTS
+let barChart = new Chart(document.getElementById("barChart"), {
+    type: "bar",
+    data: { labels:["Temp","Vib","Pres"], datasets:[{data:[0,0,0]}] }
+});
+
+let lineChart = new Chart(document.getElementById("lineChart"), {
+    type: "line",
+    data: { labels:[], datasets:[{data:[]}] }
+});
+
+let pieChart = new Chart(document.getElementById("pieChart"), {
+    type: "doughnut",
+    data: {
+        labels:["Low","Medium","High"],
+        datasets:[{data:[1,0,0]}]
+    }
+});
+
+let alerts = 0;
+let logs = [];
+
+// PREDICTION
+function predict(){
+
+    let machine = document.getElementById("machine").value;
+    let t = +document.getElementById("temp").value;
+    let v = +document.getElementById("vib").value;
+    let p = +document.getElementById("pres").value;
+
+    let score = t*0.5 + v*0.3 + p*0.2;
+    let percent = Math.min(score/150,1)*100;
+
+    let level="Low", cls="low";
+
+    if(percent>70){ level="High"; cls="high"; addAlert("Critical issue!"); }
+    else if(percent>40){ level="Medium"; cls="medium"; addAlert("Warning"); }
+
+    document.getElementById("risk").innerText = level;
+    document.getElementById("risk").className = "kpi "+cls;
+    document.getElementById("health").innerText = level==="High"?"Poor":"Good";
+
+    // Charts
+    barChart.data.datasets[0].data=[t,v,p];
+    barChart.update();
+
+    lineChart.data.labels.push(new Date().toLocaleTimeString());
+    lineChart.data.datasets[0].data.push(percent);
+    lineChart.update();
+
+    pieChart.data.datasets[0].data=[
+        level==="Low"?1:0,
+        level==="Medium"?1:0,
+        level==="High"?1:0
+    ];
+    pieChart.update();
+
+    // Logs
+    let log = {
+        machine, level, percent:Math.round(percent),
+        time:new Date().toLocaleTimeString()
+    };
+    logs.push(log);
+    updateTable();
+}
+
+// ALERT
+function addAlert(msg){
+    alerts++;
+    document.getElementById("alertCount").innerText=alerts;
+
+    let div=document.createElement("div");
+    div.className="alert-box";
+    div.innerText=msg;
+
+    document.getElementById("alerts").prepend(div);
+}
+
+// TABLE
+function updateTable(){
+    let table=document.getElementById("logTable");
+    table.innerHTML=logs.map(l=>
+        `<tr>
+        <td>${l.machine}</td>
+        <td>${l.level}</td>
+        <td>${l.percent}%</td>
+        <td>${l.time}</td>
+        </tr>`
+    ).join("");
+}
+
+// DOWNLOAD CSV
+function download(){
+    let csv="Machine,Status,Risk,Time\n";
+    logs.forEach(l=>{
+        csv+=`${l.machine},${l.level},${l.percent},${l.time}\n`;
+    });
+
+    let blob=new Blob([csv]);
+    let a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="report.csv";
+    a.click();
+}
+
+// AUTO DATA
+setInterval(()=>{
+    document.getElementById("temp").value=Math.random()*100;
+    document.getElementById("vib").value=Math.random()*100;
+    document.getElementById("pres").value=Math.random()*100;
+},4000);
+
+</script>
+
+</body>
+</html>
